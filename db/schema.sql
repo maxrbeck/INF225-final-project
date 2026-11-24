@@ -55,6 +55,13 @@ CREATE TABLE IF NOT EXISTS player_results (
   PRIMARY KEY (match_id, player_id)
 );
 
+-- A team that sits out a whole week (a bye). It has no games that week.
+CREATE TABLE IF NOT EXISTS byes (
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  week    INTEGER NOT NULL,
+  PRIMARY KEY (team_id, week)
+);
+
 -- Staff accounts. Passwords are never stored, only a salted hash of them.
 CREATE TABLE IF NOT EXISTS admins (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,

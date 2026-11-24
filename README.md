@@ -290,6 +290,7 @@ admins ◀──── sessions
 | `players` | One player on a team | Deleting a team deletes its players (`ON DELETE CASCADE`) |
 | `matches` | One team's finish in one game | `UNIQUE (week, game, team_id)` and `UNIQUE (week, game, placement)`; `placement >= 1` |
 | `player_results` | One player's elims and deaths in one match | `elims >= 0`, `deaths >= 0`; deleted along with its match or player |
+| `byes` | One team sitting out one week | `PRIMARY KEY (team_id, week)`; a team can't have games and a bye in the same week (checked in `database.js`) |
 | `admins` | One staff account | `email` is unique; only a salted hash of the password is stored |
 | `sessions` | One signed-in browser | Deleted when its admin is deleted |
 
@@ -315,7 +316,7 @@ Routes marked **Staff** need the header `Authorization: Bearer <token>`.
 
 | Method | Route | Staff | Body sent | Answer |
 |---|---|---|---|---|
-| GET | `/api/league` | | — | `{ rules, teams, matches }` (everything the page needs) |
+| GET | `/api/league` | | — | `{ rules, teams, matches, byes }` (everything the page needs) |
 | POST | `/api/login` | | `{ email, password }` | `{ token, email }` or 401 |
 | GET | `/api/me` | ✔ | — | `{ email }` (checks a saved token is still good) |
 | POST | `/api/logout` | ✔ | — | `{ ok: true }` |
@@ -325,7 +326,8 @@ Routes marked **Staff** need the header `Authorization: Bearer <token>`.
 | POST | `/api/matches` | ✔ | `{ week, game, teamId, placement, players: [{ playerId, elims, deaths }] }` | `201 { id }` |
 | PUT | `/api/matches/:id` | ✔ | same as above | `{ ok: true }` |
 | DELETE | `/api/matches/:id` | ✔ | — | `{ ok: true }` |
-| DELETE | `/api/matches` | ✔ | — | `{ deleted: <count> }` (clears every result) |
+| DELETE | `/api/matches` | ✔ | — | `{ deleted: <count> }` (clears every result and bye) |
+| PUT | `/api/byes` | ✔ | `{ teamId, week, bye: true/false }` | `{ ok: true }` (409 if the team already has games that week) |
 | PUT | `/api/rules` | ✔ | `{ seasonName, weeks, matchesPerWeek, pointsPerElim, placementPoints: [65, 56, ...] }` | `{ ok: true }` |
 | POST | `/api/sample-season` | ✔ | — | `{ loaded: 96 }` |
 

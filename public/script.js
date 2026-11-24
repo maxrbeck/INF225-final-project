@@ -15,10 +15,10 @@ import {
 let rules = null;
 let teams = [];
 let matches = [];
+let byes = []; // { teamId, week } for each team sitting out a week
 let seasonView = "teams"; // "teams" or "players"
 let selectedTeamId = null; // team shown in the detail panel
 let staffEmail = null; // null means the public view
-let editingMatchId = null; // result being edited, or null when adding
 let editingTeamId = null; // team being edited, or null when adding
 
 const pageIds = ["match-night", "season", "rosters", "rules"];
@@ -47,9 +47,7 @@ const loginCancel = document.querySelector("#login-cancel");
 
 // Match night
 const weekSelect = document.querySelector("#week-select");
-const gameSelect = document.querySelector("#game-select");
 const teamSelect = document.querySelector("#team-select");
-const placementInput = document.querySelector("#placement-input");
 const playerInputs = document.querySelector("#player-inputs");
 const resultForm = document.querySelector("#result-form");
 const resultFormTitle = document.querySelector("#result-form-title");
@@ -149,6 +147,7 @@ async function loadLeague() {
   rules = data.rules;
   teams = data.teams;
   matches = data.matches;
+  byes = data.byes;
 }
 
 // Re-download everything after a change, then re-draw.
@@ -475,104 +474,157 @@ function fillTeamSelect() {
   }
 }
 
-// One row of elims/deaths inputs for each player on the chosen team.
-// When editing, existingMatch fills in the saved numbers.
-function renderPlayerInputs(existingMatch) {
-  playerInputs.innerHTML = "";
-  const team = findTeam(Number(teamSelect.value));
-
-  if (team === undefined) {
-    const hint = document.createElement("p");
-    hint.classList.add("hint");
-    hint.textContent = "Pick a team to enter each player's eliminations and deaths.";
-    playerInputs.appendChild(hint);
-    return;
-  }
-
-  team.players.forEach(function (player) {
-    let elims = 0;
-    let deaths = 0;
-    if (existingMatch && existingMatch.teamId === team.id) {
-      const line = existingMatch.players.find(function (result) {
-        return result.playerId === player.id;
-      });
-      if (line !== undefined) {
-        elims = line.elims;
-        deaths = line.deaths;
-      }
-    }
-
-    const row = document.createElement("div");
-    row.classList.add("player-row");
-    row.setAttribute("data-player-id", player.id);
-
-    const name = document.createElement("span");
-    name.classList.add("player-name");
-    name.textContent = player.name;
-
-    const elimsLabel = document.createElement("label");
-    elimsLabel.textContent = "Elims";
-    const elimsInput = document.createElement("input");
-    elimsInput.type = "number";
-    elimsInput.min = 0;
-    elimsInput.value = elims;
-    elimsInput.classList.add("elims-input");
-    elimsLabel.appendChild(elimsInput);
-
-    const deathsLabel = document.createElement("label");
-    deathsLabel.textContent = "Deaths";
-    const deathsInput = document.createElement("input");
-    deathsInput.type = "number";
-    deathsInput.min = 0;
-    deathsInput.value = deaths;
-    deathsInput.classList.add("deaths-input");
-    deathsLabel.appendChild(deathsInput);
-
-    row.append(name, elimsLabel, deathsLabel);
-    playerInputs.appendChild(row);
+// The saved result for one team in one game of a week, or undefined.
+function findTeamGame(week, game, teamId) {
+  return matches.find(function (match) {
+    return match.week === week && match.game === game && match.teamId === teamId;
   });
 }
 
-teamSelect.addEventListener("change", function () {
-  renderPlayerInputs(findMatch(editingMatchId));
-});
+function hasBye(week, teamId) {
+  return byes.some(function (bye) {
+    return bye.week === week && bye.teamId === teamId;
+  });
+}
 
-weekSelect.addEventListener("change", function () {
-  stopEditingMatch();
+// A number input wrapped in a label, e.g. "Elims [ 3 ]".
+function makeNumberInput(labelText, className, value, ariaLabel) {
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = 0;
+  input.value = value;
+  input.classList.add(className);
+  input.setAttribute("aria-label", ariaLabel);
+  label.appendChild(input);
+  return label;
+}
+
+// One block per game for the chosen team: placement, then each player's elims/deaths.
+// Games already saved for this week are filled in.
+function renderPlayerInputs() {
+  playerInputs.innerHTML = "";
+  const team = findTeam(Number(teamSelect.value));
+  const week = Number(weekSelect.value);
+  const isBye = team !== undefined && hasBye(week, team.id);
+  resultCancel.classList.toggle("hide", team === undefined);
+  resultSubmit.disabled = isBye;
+
+  const hint = document.createElement("p");
+  hint.classList.add("hint");
+  playerInputs.appendChild(hint);
+  if (team === undefined) {
+    hint.textContent = "Pick a team to enter all of its games for this week.";
+    return;
+  }
+
+  // Bye switch: saves right away. A bye week has no games to enter.
+  const byeLabel = document.createElement("label");
+  byeLabel.classList.add("inline-label", "bye-toggle");
+  const byeBox = document.createElement("input");
+  byeBox.type = "checkbox";
+  byeBox.checked = isBye;
+  byeBox.addEventListener("change", function () {
+    saveBye(team, week, byeBox.checked);
+  });
+  byeLabel.append(byeBox, "Bye week");
+  playerInputs.insertBefore(byeLabel, hint);
+
+  if (isBye) {
+    hint.textContent = team.name + " has a bye in week " + week + ", so there are no games to enter.";
+    return;
+  }
+  hint.textContent = "Leave a placement blank to skip that game. To remove a saved game, use Delete.";
+
+  for (let game = 1; game <= rules.matchesPerWeek; game++) {
+    const match = findTeamGame(week, game, team.id);
+
+    const block = document.createElement("div");
+    block.classList.add("game-block");
+    block.setAttribute("data-game", game);
+
+    const head = document.createElement("div");
+    head.classList.add("player-row");
+    const title = document.createElement("span");
+    title.classList.add("player-name");
+    title.textContent = "Game " + game;
+    const placeLabel = makeNumberInput("Place", "placement-input", match ? match.placement : "", "Game " + game + " placement");
+    placeLabel.querySelector("input").min = 1;
+    head.append(title, placeLabel);
+    block.appendChild(head);
+
+    team.players.forEach(function (player) {
+      let line;
+      if (match !== undefined) {
+        line = match.players.find(function (result) {
+          return result.playerId === player.id;
+        });
+      }
+
+      const row = document.createElement("div");
+      row.classList.add("player-row");
+      row.setAttribute("data-player-id", player.id);
+
+      const name = document.createElement("span");
+      name.classList.add("player-name");
+      name.textContent = player.name;
+
+      const who = "Game " + game + " " + player.name;
+      row.append(
+        name,
+        makeNumberInput("Elims", "elims-input", line ? line.elims : 0, who + " elims"),
+        makeNumberInput("Deaths", "deaths-input", line ? line.deaths : 0, who + " deaths")
+      );
+      block.appendChild(row);
+    });
+
+    playerInputs.appendChild(block);
+  }
+}
+
+async function saveBye(team, week, bye) {
+  try {
+    await api("PUT", "/api/byes", { teamId: team.id, week: week, bye: bye });
+    await refresh();
+    renderPlayerInputs();
+    showStatus(formStatus, team.name + (bye ? " has a bye in week " : " is playing in week ") + week + ".", false);
+  } catch (error) {
+    renderPlayerInputs(); // puts the checkbox back
+    showStatus(formStatus, error.message, true);
+  }
+}
+
+teamSelect.addEventListener("change", function () {
+  hideMessage(formStatus);
+  renderPlayerInputs();
   renderMatchNight();
 });
 
+weekSelect.addEventListener("change", function () {
+  hideMessage(formStatus);
+  renderPlayerInputs();
+  renderMatchNight();
+});
+
+// "Edit" on a saved game loads that team's whole week into the form.
 function startEditingMatch(matchId) {
   const match = findMatch(matchId);
   if (match === undefined) {
     return;
   }
 
-  editingMatchId = match.id;
-  gameSelect.value = match.game;
   teamSelect.value = match.teamId;
-  placementInput.value = match.placement;
-  renderPlayerInputs(match);
-
-  resultFormTitle.textContent = "Edit result · G" + match.game + " · " + teamName(match.teamId);
-  resultSubmit.textContent = "Update result";
-  resultCancel.classList.remove("hide");
-  resultForm.classList.add("editing");
   hideMessage(formStatus);
-
+  renderPlayerInputs();
   renderMatchNight();
   resultForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  playerInputs.querySelector('[data-game="' + match.game + '"] .placement-input').focus({ preventScroll: true });
 }
 
-// Puts the form back to "add a new result".
+// Clears the form back to "pick a team".
 function stopEditingMatch() {
-  editingMatchId = null;
-  resultFormTitle.textContent = "Enter a result";
-  resultSubmit.textContent = "Save result";
-  resultCancel.classList.add("hide");
-  resultForm.classList.remove("editing");
   teamSelect.value = "";
-  placementInput.value = "";
   hideMessage(formStatus);
   renderPlayerInputs();
 }
@@ -592,41 +644,69 @@ resultForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  // Read each player's row.
-  const players = [];
-  playerInputs.querySelectorAll(".player-row").forEach(function (row) {
-    players.push({
-      playerId: Number(row.getAttribute("data-player-id")),
-      elims: Number(row.querySelector(".elims-input").value),
-      deaths: Number(row.querySelector(".deaths-input").value)
+  // Read every game that has a placement; blank ones are skipped.
+  const week = Number(weekSelect.value);
+  const results = [];
+  playerInputs.querySelectorAll(".game-block").forEach(function (block) {
+    const placement = block.querySelector(".placement-input").value;
+    if (placement === "") {
+      return;
+    }
+
+    const players = [];
+    block.querySelectorAll(".player-row[data-player-id]").forEach(function (row) {
+      players.push({
+        playerId: Number(row.getAttribute("data-player-id")),
+        elims: Number(row.querySelector(".elims-input").value),
+        deaths: Number(row.querySelector(".deaths-input").value)
+      });
+    });
+
+    results.push({
+      week: week,
+      game: Number(block.getAttribute("data-game")),
+      teamId: teamId,
+      placement: Number(placement),
+      players: players
     });
   });
 
-  const result = {
-    week: Number(weekSelect.value),
-    game: Number(gameSelect.value),
-    teamId: teamId,
-    placement: Number(placementInput.value),
-    players: players
-  };
+  if (results.length === 0) {
+    showStatus(formStatus, "Enter a placement for at least one game.", true);
+    return;
+  }
 
-  // The server double-checks everything and answers with an error message if something's wrong.
+  // One request per game. The server double-checks each one and answers with an error message if something's wrong.
   resultSubmit.disabled = true;
   try {
-    let verb = "Saved";
-    if (editingMatchId === null) {
-      await api("POST", "/api/matches", result);
-    } else {
-      await api("PUT", "/api/matches/" + editingMatchId, result);
-      verb = "Updated";
+    let points = 0;
+    for (const result of results) {
+      // Look it up now, so a retry after a half-finished save updates instead of adding twice.
+      const saved = findTeamGame(week, result.game, teamId);
+      try {
+        if (saved === undefined) {
+          await api("POST", "/api/matches", result);
+        } else {
+          await api("PUT", "/api/matches/" + saved.id, result);
+        }
+      } catch (error) {
+        throw new Error("Game " + result.game + ": " + error.message);
+      }
+      points += matchPoints(result, rules);
     }
 
-    const message = verb + ": " + team.name + " finished " + ordinal(result.placement) + " for " + matchPoints(result, rules) + " points.";
-    stopEditingMatch();
     await refresh();
-    showStatus(formStatus, message, false);
+    renderPlayerInputs();
+    const games = results.length === 1 ? " game" : " games";
+    showStatus(formStatus, "Saved " + results.length + games + " for " + team.name + ": " + points + " points.", false);
   } catch (error) {
+    // Keep what was typed; just pull in any games that did save.
     showStatus(formStatus, error.message, true);
+    try {
+      await refresh();
+    } catch (refreshError) {
+      console.log(refreshError);
+    }
   }
   resultSubmit.disabled = false;
 });
@@ -639,10 +719,10 @@ async function deleteMatch(matchId) {
 
   try {
     await api("DELETE", "/api/matches/" + matchId);
-    if (editingMatchId === matchId) {
-      stopEditingMatch();
-    }
     await refresh();
+    if (match.teamId === Number(teamSelect.value)) {
+      renderPlayerInputs();
+    }
   } catch (error) {
     showStatus(formStatus, error.message, true);
   }
@@ -660,7 +740,11 @@ function renderMatchNight() {
     return match.week === week;
   });
 
-  if (weekMatches.length === 0) {
+  const weekByes = byes.filter(function (bye) {
+    return bye.week === week;
+  });
+
+  if (weekMatches.length === 0 && weekByes.length === 0) {
     showMessage(resultsMessage, "No results entered for week " + week + " yet.");
     return;
   }
@@ -701,6 +785,17 @@ function renderMatchNight() {
     resultsBody.appendChild(tr);
   });
 
+  // Teams on a bye go under the ranked teams.
+  weekByes.forEach(function (bye) {
+    const tr = document.createElement("tr");
+    tr.appendChild(makeCell("–", "num"));
+    tr.appendChild(makeCell(teamName(bye.teamId), "name-cell"));
+    const cell = makeCell("Bye week", "muted");
+    cell.colSpan = rules.matchesPerWeek + 3;
+    tr.appendChild(cell);
+    resultsBody.appendChild(tr);
+  });
+
   // List of every game entered, sorted by game then placement.
   const sorted = weekMatches.slice().sort(function (a, b) {
     if (a.game !== b.game) {
@@ -711,7 +806,7 @@ function renderMatchNight() {
 
   sorted.forEach(function (match) {
     const li = document.createElement("li");
-    if (match.id === editingMatchId) {
+    if (match.teamId === Number(teamSelect.value)) {
       li.classList.add("editing");
     }
 
@@ -844,7 +939,11 @@ function renderTeamStandings(search) {
         return match.week === w;
       });
       const week = teamStats(team, weekMatches, rules);
-      tr.appendChild(makeCell(week.games === 0 ? "–" : week.points, "num"));
+      if (week.games === 0) {
+        tr.appendChild(makeCell(hasBye(w, team.id) ? "BYE" : "–", "num"));
+      } else {
+        tr.appendChild(makeCell(week.points, "num"));
+      }
     }
 
     tr.appendChild(makeCell(row.games, "num"));
@@ -975,6 +1074,8 @@ function renderTeamDetail() {
     const week = teamStats(team, weekMatches, rules);
     if (week.games > 0) {
       weekRows.push(["Week " + w, week.games, week.elims, week.avgPlace.toFixed(1), week.points]);
+    } else if (hasBye(w, team.id)) {
+      weekRows.push(["Week " + w, "Bye", "–", "–", "–"]);
     }
   }
 
@@ -1034,7 +1135,7 @@ clearResultsButton.addEventListener("click", async function () {
   if (matches.length === 0) {
     return;
   }
-  if (!confirm("Delete all " + matches.length + " results? Teams will be kept.")) {
+  if (!confirm("Delete all " + matches.length + " results and any bye weeks? Teams will be kept.")) {
     return;
   }
 
@@ -1313,7 +1414,6 @@ rulesForm.addEventListener("submit", async function (event) {
 // Re-draw everything that depends on the league data.
 function renderAll() {
   fillNumberSelect(weekSelect, rules.weeks, "Week");
-  fillNumberSelect(gameSelect, rules.matchesPerWeek, "Game");
   fillTeamSelect();
   renderRules();
   renderMatchNight();

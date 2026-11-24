@@ -132,6 +132,12 @@ app.delete("/api/matches", requireStaff, function (req, res) {
   res.json({ deleted: deleted });
 });
 
+// Bye weeks: { teamId, week, bye: true/false }
+app.put("/api/byes", requireStaff, function (req, res) {
+  league.setBye(req.body);
+  res.json({ ok: true });
+});
+
 // Rules and sample data
 app.put("/api/rules", requireStaff, function (req, res) {
   league.updateRules(req.body);

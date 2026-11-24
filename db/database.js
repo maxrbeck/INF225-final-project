@@ -90,6 +90,7 @@ export function getLeague() {
   const teamRows = db.prepare("SELECT id, name, school FROM teams ORDER BY id").all();
   const playerRows = db.prepare("SELECT id, team_id, epic_name FROM players ORDER BY team_id, slot").all();
   const matchRows = db.prepare("SELECT id, week, game, team_id, placement FROM matches ORDER BY week, game, placement").all();
+  const byeRows = db.prepare("SELECT team_id, week FROM byes ORDER BY week, team_id").all();
 
   // JOIN pulls each player's name in next to their result.
   const resultRows = db.prepare(`
@@ -142,7 +143,10 @@ export function getLeague() {
       })
     },
     teams: teams,
-    matches: matches
+    matches: matches,
+    byes: byeRows.map(function (row) {
+      return { teamId: row.team_id, week: row.week };
+    })
   };
 }
 
@@ -250,6 +254,10 @@ function checkMatch(data, matchId) {
     throw userError("Choose a team.");
   }
 
+  if (db.prepare("SELECT 1 FROM byes WHERE team_id = ? AND week = ?").get(team.id, week)) {
+    throw userError(team.name + " has a bye in week " + week + ". Turn the bye off first.", 409);
+  }
+
   const sameTeam = db.prepare("SELECT id FROM matches WHERE week = ? AND game = ? AND team_id = ? AND id != ?")
     .get(week, game, team.id, matchId);
   if (sameTeam) {
@@ -333,8 +341,38 @@ export function deleteMatch(matchId) {
 }
 
 export function deleteAllMatches() {
+  db.prepare("DELETE FROM byes").run();
   const result = db.prepare("DELETE FROM matches").run();
   return result.changes;
+}
+
+// ---------------------------------------------------------------
+// Bye weeks
+// ---------------------------------------------------------------
+
+// Turns a team's bye for one week on (data.bye true) or off.
+export function setBye(data) {
+  data = data || {};
+  const week = checkWholeNumber(data.week, "Week", 1, getSettings().weeks);
+
+  let team = undefined;
+  if (Number.isInteger(data.teamId)) {
+    team = db.prepare("SELECT id, name FROM teams WHERE id = ?").get(data.teamId);
+  }
+  if (!team) {
+    throw userError("Choose a team.");
+  }
+
+  if (data.bye !== true) {
+    db.prepare("DELETE FROM byes WHERE team_id = ? AND week = ?").run(team.id, week);
+    return;
+  }
+
+  // A bye means no games, so don't hide results that were already entered.
+  if (db.prepare("SELECT 1 FROM matches WHERE team_id = ? AND week = ?").get(team.id, week)) {
+    throw userError(team.name + " already has games in week " + week + ". Delete them before marking a bye.", 409);
+  }
+  db.prepare("INSERT OR IGNORE INTO byes (team_id, week) VALUES (?, ?)").run(team.id, week);
 }
 
 // ---------------------------------------------------------------

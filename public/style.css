@@ -521,6 +521,25 @@ button:disabled {
   width: 80px;
 }
 
+/* "Bye week" checkbox in the result form */
+.bye-toggle {
+  margin-bottom: 10px;
+}
+
+.bye-toggle input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+/* One block per game in the result form */
+.game-block + .game-block {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
 .hint,
 .note,
 .muted {
