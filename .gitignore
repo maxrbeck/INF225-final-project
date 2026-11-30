@@ -6,3 +6,5 @@ node_modules/
 league.db
 league.db-*
 .env
+
+dist/

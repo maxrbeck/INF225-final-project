@@ -89,16 +89,6 @@ p {
   margin: 0;
 }
 
-/* The .hide class from Lecture 10 */
-.hide {
-  display: none !important;
-}
-
-/* Staff-only parts of the page disappear in the public view.
-   script.js adds "is-admin" to <body> after a staff member signs in. */
-body:not(.is-admin) .admin-only {
-  display: none !important;
-}
 
 /* ---------------------------------------------------------------
    Header and tabs
@@ -219,8 +209,14 @@ body:not(.is-admin) .admin-only {
   padding: 24px;
 }
 
-.dialog::backdrop {
+/* The dark layer behind the sign-in box (shown with v-if in AccountDialog.vue). */
+.overlay {
+  position: fixed;
+  inset: 0;
   background: rgba(8, 11, 20, 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 50;
 }
 
 .admin-banner {
@@ -295,6 +291,15 @@ main {
 .toolbar {
   justify-content: space-between;
   margin-bottom: 16px;
+}
+
+.games-toolbar {
+  margin: 20px 0 8px;
+}
+
+.games-toolbar h3,
+.games-toolbar .toolbar {
+  margin: 0;
 }
 
 /* ---------------------------------------------------------------
@@ -684,9 +689,66 @@ tr.selected {
 .match-list li {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
+}
+
+/* AI recap: takes a full row under the match line. */
+.recap-status,
+.recap {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.recap {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 6px;
+}
+
+.recap-text {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.recap-ai {
+  margin: 0 0 2px;
+  font-style: italic;
+}
+
+.recap-meta {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.recap details {
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+}
+
+.recap summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.recap details p {
+  margin: 8px 0 2px;
+}
+
+.recap details ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Undo the .match-list li row styles for the lists inside a recap. */
+.match-list .recap li {
+  display: list-item;
+  padding: 1px 0;
+  border: 0;
 }
 
 .tag {

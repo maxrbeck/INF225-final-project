@@ -1,14 +1,24 @@
 -- fall26-import.sql
 -- Fall 26 "Builds" results from the Google Sheet (Navy, Gold, White tabs).
--- Replaces all matches for these three teams. Run: sqlite3 league.db < db/fall26-import.sql
+-- Run by: node seed.js fall26  (after schema.sql has made empty tables)
 -- Byes and unplayed weeks have no rows. Gold W3 G3 (placement 0, 0 pts) is skipped.
--- The sheet's "MSJ White" (Ryder/Ryan) is the database's "MSJ Silver".
+-- Sheet tracks kills only, so deaths are 0. Players use the sheet's first names.
 
 PRAGMA foreign_keys = ON;
 BEGIN;
 
 UPDATE settings SET weeks = 9 WHERE id = 1;
-DELETE FROM matches WHERE team_id IN (SELECT id FROM teams WHERE name IN ('MSJ Navy', 'MSJ Gold', 'MSJ Silver'));
+
+INSERT OR IGNORE INTO teams (name, school) VALUES
+  ('MSJ Navy', 'MSJ'), ('MSJ Gold', 'MSJ'), ('MSJ White', 'MSJ');
+INSERT OR IGNORE INTO players (team_id, slot, epic_name)
+  SELECT t.id, p.slot, p.name FROM (
+    SELECT 'MSJ Navy' AS team, 1 AS slot, 'Max' AS name UNION ALL SELECT 'MSJ Navy', 2, 'Cam'
+    UNION ALL SELECT 'MSJ Gold', 1, 'Riley' UNION ALL SELECT 'MSJ Gold', 2, 'Harrison'
+    UNION ALL SELECT 'MSJ White', 1, 'Ryder' UNION ALL SELECT 'MSJ White', 2, 'Ryan'
+  ) p JOIN teams t ON t.name = p.team;
+
+DELETE FROM matches WHERE team_id IN (SELECT id FROM teams WHERE name IN ('MSJ Navy', 'MSJ Gold', 'MSJ White'));
 
 -- elims1 = slot 1 player (Max / Riley / Ryder), elims2 = slot 2 (Cam / Harrison / Ryan)
 CREATE TEMP TABLE sheet (team TEXT, week INT, game INT, placement INT, elims1 INT, elims2 INT);
@@ -27,12 +37,12 @@ INSERT INTO sheet VALUES
   ('MSJ Gold',7,1,10,0,0), ('MSJ Gold',7,2,7,0,1),  ('MSJ Gold',7,3,1,2,1),  ('MSJ Gold',7,4,22,0,0),
   ('MSJ Gold',9,1,17,2,0), ('MSJ Gold',9,2,8,0,0),  ('MSJ Gold',9,3,8,1,1),  ('MSJ Gold',9,4,11,2,0),
 
-  ('MSJ Silver',1,1,18,1,0), ('MSJ Silver',1,2,21,0,0), ('MSJ Silver',1,3,11,2,0), ('MSJ Silver',1,4,31,0,0),
-  ('MSJ Silver',3,1,17,0,0), ('MSJ Silver',3,2,24,0,0), ('MSJ Silver',3,3,19,1,0), ('MSJ Silver',3,4,11,2,0),
-  ('MSJ Silver',4,1,6,1,0),  ('MSJ Silver',4,2,37,0,0), ('MSJ Silver',4,3,2,1,0),  ('MSJ Silver',4,4,6,3,0),
-  ('MSJ Silver',6,1,21,0,0), ('MSJ Silver',6,2,7,1,1),  ('MSJ Silver',6,3,13,1,0), ('MSJ Silver',6,4,13,1,0),
-  ('MSJ Silver',7,1,15,0,0), ('MSJ Silver',7,2,29,0,0), ('MSJ Silver',7,3,11,2,2), ('MSJ Silver',7,4,27,1,0),
-  ('MSJ Silver',9,1,18,0,0), ('MSJ Silver',9,2,11,1,0), ('MSJ Silver',9,3,19,2,0), ('MSJ Silver',9,4,13,0,0);
+  ('MSJ White',1,1,18,1,0), ('MSJ White',1,2,21,0,0), ('MSJ White',1,3,11,2,0), ('MSJ White',1,4,31,0,0),
+  ('MSJ White',3,1,17,0,0), ('MSJ White',3,2,24,0,0), ('MSJ White',3,3,19,1,0), ('MSJ White',3,4,11,2,0),
+  ('MSJ White',4,1,6,1,0),  ('MSJ White',4,2,37,0,0), ('MSJ White',4,3,2,1,0),  ('MSJ White',4,4,6,3,0),
+  ('MSJ White',6,1,21,0,0), ('MSJ White',6,2,7,1,1),  ('MSJ White',6,3,13,1,0), ('MSJ White',6,4,13,1,0),
+  ('MSJ White',7,1,15,0,0), ('MSJ White',7,2,29,0,0), ('MSJ White',7,3,11,2,2), ('MSJ White',7,4,27,1,0),
+  ('MSJ White',9,1,18,0,0), ('MSJ White',9,2,11,1,0), ('MSJ White',9,3,19,2,0), ('MSJ White',9,4,13,0,0);
 
 INSERT INTO matches (week, game, team_id, placement)
   SELECT s.week, s.game, t.id, s.placement FROM sheet s JOIN teams t ON t.name = s.team;
@@ -45,11 +55,11 @@ INSERT INTO player_results (match_id, player_id, elims)
   JOIN players p ON p.team_id = t.id;
 
 -- Weeks the sheet marks BYE. (Gold and White weeks 5 and 8 are blank in the sheet, not marked.)
-DELETE FROM byes WHERE team_id IN (SELECT id FROM teams WHERE name IN ('MSJ Navy', 'MSJ Gold', 'MSJ Silver'));
+DELETE FROM byes WHERE team_id IN (SELECT id FROM teams WHERE name IN ('MSJ Navy', 'MSJ Gold', 'MSJ White'));
 INSERT INTO byes (team_id, week)
   SELECT t.id, b.week FROM (
     SELECT 'MSJ Navy' AS team, 3 AS week UNION ALL SELECT 'MSJ Navy', 6 UNION ALL SELECT 'MSJ Navy', 9
-    UNION ALL SELECT 'MSJ Gold', 2 UNION ALL SELECT 'MSJ Silver', 2
+    UNION ALL SELECT 'MSJ Gold', 2 UNION ALL SELECT 'MSJ White', 2
   ) b JOIN teams t ON t.name = b.team;
 
 COMMIT;
