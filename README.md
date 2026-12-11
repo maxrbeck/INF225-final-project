@@ -12,6 +12,8 @@ and fans who follow the league. Fans can create an account to follow their team.
 
 Built with Vue and Vite (front end), Express (API) and SQLite (database).
 
+I also setup the final project from my past midterm project (https://github.com/maxrbeck/midterm-project)
+
 ## Setup
 
 You need Node.js 22.13 or newer and [Ollama](https://ollama.com/download). Without Ollama, the
