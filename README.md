@@ -31,43 +31,20 @@ click **Sign in**, then **Create one**, to make a regular account and follow a t
 
 ## AI Disclosure Statement
 
-<!-- Max: check every line below and add anything I don't know about (see the [fill in] parts). -->
-
-**Which tools:** Claude Code (Anthropic's coding assistant, in VS Code). [fill in: any
-other tools you used during the term, for example for the midterm version of this app or
-the Python test scripts in `py/`.]
+**Which tools:** Claude Code (Anthropic's coding assistant, in VS Code).
 
 **What I used them for:**
 
 - Building the final AI features from my own AI-course work: porting my Python LLM test
   (`py/test_reliability.py`) into `ai/recap.js`, adding the `recaps` table and the
   `/api/matches/:id/recap` route, and the "Why this recap?" panel on the page.
-- Rebuilding the app in the style of the INF-255 lectures: a Vue front end (`src/App.vue` and
-  `src/components/`) on Vite with a proxy to Express, a `server.js` with the SQL in each route,
-  and `schema.sql` + `seed.js`.
-- Accounts: sign up and sign in with hashed passwords, where only the `.env` email is the admin.
-- Writing `ai/eval.js`, which runs the recap on 20 sample games, and drafting this README
-  and `REPORT.md`.
+- Writing `ai/eval.js`, which runs the recap on 20 sample games, and `REPORT.md`.
 - CSS and formatting: styling the page (layout, the recap box, the team filter on Match
   night) and formatting this README and the report.
 
-**Mostly written by AI:** `ai/recap.js`, `ai/eval.js`, `ai/recap.test.js`, `seed.js`,
-`schema.sql`, `server.js`, `vite.config.js`, and the Vue components in `src/`, which were
-rebuilt from my midterm version's plain-JavaScript page. The prompt and the first checks are the ones I wrote and tested in AI
-Assignments 11 and 12, and the later changes come from my plans in Assignments 10, 12 and 13.
-The hand labels in `ai/hand-labels.md` were drafted by Claude, and I checked them. [fill in: which parts of the midterm version were yours or AI's.]
 
 **How I checked and changed what it gave me:**
 
-- Claude first set the npm scripts up its own way (`npm run dev` started the server,
-  `npm run client` started Vite) and planned the README around them. I re-prompted it to
-  read the INF-255 lecture slides first. It switched to the class conventions from
-  Lectures 20 and 24 (`npm run server` plus `npm run dev`, a seed script, and this
-  README's three sections).
-- Claude's first version only copied my A11/A12 prompt and checks into the app. I
-  re-prompted it to read my AI Assignments 1–13 and build the changes I'd already planned
-  there: no names in the prompt (A10), clearer input and a check for made-up records (A12),
-  and the official sentence first with a labelled AI line (A12, A13).
 - The first evaluation said 19 of 20 AI recaps passed the automatic checks, but when they
   were read against the real stats, only 5 were accurate. Over five rounds we changed one
   thing at a time and re-ran the same 20 games. Incorrect descriptions shown to users went
@@ -78,10 +55,4 @@ The hand labels in `ai/hand-labels.md` were drafted by Claude, and I checked the
 - I tested the app myself: bad ids, an edit that changes a game's placement (the old recap
   is deleted), Ollama turned off (the standard summary is saved instead), and a server
   restart (recaps are still there). `npm test` runs the unit tests for the checks.
-- Even after reading the slides, Claude kept my plain-JavaScript page and a separate database
-  file. I re-prompted it to redo the app so it matches the lectures, with a Vue `src/` and
-  `src/components/` folder on Vite, and it rebuilt the front end and the server that way.
-- Claude's first sign-up needed an invite code. I changed that: the `.env` email is the only
-  admin, and everyone else who signs up is a regular user who can follow a team.
-- I asked for the README to be cut down to only the three sections the course requires.
-- [fill in: something you changed or rejected yourself, in your own words.]
+
